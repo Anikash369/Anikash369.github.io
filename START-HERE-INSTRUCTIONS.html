@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Flap: publish from your phone</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:1em 1.1em 4em;color:#1d2433;background:#fff}
+h1{font-size:1.6em;margin:.4em 0}h2{margin-top:1.8em;border-bottom:3px solid #ffb300;padding-bottom:.2em}
+code,kbd{background:#eef1f6;padding:.1em .4em;border-radius:5px;font-size:.95em;word-break:break-all}
+.box{border-radius:10px;padding:.7em 1em;margin:1em 0}.warn{background:#fff3cd}.ok{background:#e3f6e5}.info{background:#e6f0fb}
+li{margin:.35em 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd;padding:.4em .5em;text-align:left;vertical-align:top}
+</style></head><body>
+<h1>🐤 Sky Flap: publish &amp; install from your phone</h1>
+<p>Replace <b>YOURNAME</b> everywhere below with your GitHub username, <b>in lowercase</b>.</p>
+
+<div class="box warn"><b>Honest status:</b> this ZIP contains the finished PWA files only. <b>No APK exists yet and nothing is deployed.</b> You create the APK yourself in Step 7 with PWABuilder, after the site is live. I tested the files in a simulated environment (real game code run headlessly, service-worker logic, file paths, manifest), but I could not test in real Chrome on an Android device, so Step 6 is your real-world check.</div>
+
+<h2>What's in the ZIP</h2>
+<p>Everything in <code>upload-these-files/</code> goes in the <b>root</b> of your repository. It's deliberately flat (no sub-folders) because GitHub's phone upload can't upload folders.</p>
+<table><tr><th>File</th><th>What it is</th></tr>
+<tr><td>index.html</td><td>Your game. The game script is byte-identical to your original; only head tags, one CSS rule and a small add-on script were added.</td></tr>
+<tr><td>manifest.webmanifest</td><td>App name, icons, standalone, portrait</td></tr>
+<tr><td>sw.js</td><td>Service worker (offline play)</td></tr>
+<tr><td>icon-192.png, icon-512.png, icon-512-maskable.png, apple-touch-icon.png</td><td>App icons drawn from your bird</td></tr>
+<tr><td>screenshot-1/2/3.png</td><td>Real frames rendered by your game's own code (for the install dialog)</td></tr></table>
+
+<h2>Step 1: Unzip</h2>
+<ol><li>Open <b>Files by Google</b> → Downloads → tap <code>SkyFlap-PWA.zip</code> → <b>Extract</b>.</li>
+<li>You'll have a folder with <code>upload-these-files</code> inside.</li></ol>
+
+<h2>Step 2: GitHub account &amp; repository</h2>
+<ol><li>In Chrome go to <code>github.com</code> and sign up (or sign in). Note your exact username.</li>
+<li>Tap <b>+</b> (top right) → <b>New repository</b>.</li>
+<li><b>Repository name must be exactly:</b> <code>YOURNAME.github.io</code></li>
+<li>Choose <b>Public</b>. Tick <b>Add a README file</b>. Tap <b>Create repository</b>.</li></ol>
+
+<h2>Step 3: Upload the 10 files</h2>
+<ol><li>In your new repo tap <b>Add file → Upload files</b>.</li>
+<li>Tap <b>choose your files</b>. In Android's picker open <code>upload-these-files</code>, long-press one file, then select <b>all 10</b> and tap <b>Open</b>.</li>
+<li>Wait until all 10 are listed, then tap <b>Commit changes</b>.</li></ol>
+<div class="box info">Can't find them? In the picker tap ☰ → your storage → Downloads. If GitHub's page looks cramped, Chrome ⋮ → <b>Desktop site</b> helps.</div>
+
+<h2>Step 4: Create the <code>.nojekyll</code> file</h2>
+<p>This hidden file is needed so GitHub Pages serves the <code>.well-known</code> folder used in Step 8 (phone file pickers hide dot-files, so create it on GitHub instead).</p>
+<ol><li><b>Add file → Create new file</b>.</li><li>Name: <code>.nojekyll</code> (with the leading dot).</li>
+<li>In the content box type any single character (e.g. <code>x</code>). The content doesn't matter.</li><li><b>Commit changes</b>.</li></ol>
+
+<h2>Step 5: Turn on GitHub Pages</h2>
+<ol><li>Repo → <b>Settings</b> → <b>Pages</b> (left menu / ☰).</li>
+<li><b>Source: Deploy from a branch</b>. Branch: <b>main</b>, folder: <b>/ (root)</b> → <b>Save</b>.</li>
+<li>Wait 1–3 minutes, then open <code>https://YOURNAME.github.io</code>. The game should load.</li></ol>
+
+<h2>Step 6: Test as an installed app (your real-device check)</h2>
+<ol><li>Open <code>https://YOURNAME.github.io</code> in Chrome and play a round.</li>
+<li>Chrome ⋮ → <b>Add to Home screen</b> / <b>Install app</b>.</li>
+<li>Open it from the home screen: it should be fullscreen (no address bar), portrait, <b>without the ⛶ button</b>, and the screen should stay on while you play.</li>
+<li>Offline test: open the app once, switch on Airplane mode, close and reopen it. It should still play.</li></ol>
+<div class="box ok">Chrome's "Install app" already gives you a working installed app (Chrome builds a WebAPK for it). Steps 7–9 are only for a standalone <b>SkyFlap.apk</b> file.</div>
+
+<h2>Step 7: Build the APK with PWABuilder</h2>
+<ol><li>In Chrome open <code>pwabuilder.com</code>, paste <code>https://YOURNAME.github.io</code> → <b>Start</b>.</li>
+<li>When the report loads (it should find the manifest and service worker), tap <b>Package for stores</b> → <b>Android</b>.</li>
+<li>Fill in the options (labels can differ slightly):
+<table>
+<tr><td>Package ID</td><td><code>io.github.YOURNAME.skyflap</code><br>Permanent. Use lowercase. If your username has a hyphen, use an underscore instead (<code>my-name</code> → <code>my_name</code>); if it starts with a digit, put a letter in front (<code>u123</code>).</td></tr>
+<tr><td>App name / Launcher name</td><td>Sky Flap</td></tr>
+<tr><td>Version / version code</td><td>1.0.0 / 1</td></tr>
+<tr><td>Host / Start URL</td><td><code>YOURNAME.github.io</code> / <code>/</code></td></tr>
+<tr><td>Display / Orientation</td><td>Standalone / Portrait</td></tr>
+<tr><td>Signing key</td><td><b>New</b> (PWABuilder creates and uses a key for you)</td></tr>
+<tr><td>Everything else</td><td>Leave default / off (no notifications, location, billing)</td></tr></table></li>
+<li>Tap <b>Generate</b>, then download the ZIP and <b>Extract</b> it with Files by Google.</li></ol>
+<div class="box warn"><b>Back up the signing key now.</b> The ZIP contains a keystore file and a key-info text file with its passwords. Copy both somewhere private (e.g. your Google Drive). Without them you can never publish an update under the same app identity. <b>Never upload them to your GitHub repo</b>: it is public.</div>
+
+<h2>Step 8: Add assetlinks.json (removes the browser bar)</h2>
+<p>The PWABuilder ZIP also contains <code>assetlinks.json</code>. It proves to Android that you own the site.</p>
+<ol><li>Open that file (Files → tap it, or open it in a text viewer) and <b>copy all its text</b>.</li>
+<li>On GitHub: your repo → <b>Add file → Create new file</b>.</li>
+<li>Name field: type <code>.well-known/assetlinks.json</code>. Typing the <code>/</code> creates the folder.</li>
+<li>Paste the text → <b>Commit changes</b>.</li>
+<li>After a minute, open <code>https://YOURNAME.github.io/.well-known/assetlinks.json</code> in Chrome. You should see the JSON text.</li></ol>
+
+<h2>Step 9: Install the APK</h2>
+<ol><li>In Files by Google open the extracted PWABuilder folder and tap the <b>.apk</b> file.</li>
+<li>If Android blocks it: tap <b>Settings</b> and allow <b>Install unknown apps</b> for <b>Files</b>, go back, tap Install.</li>
+<li>If Play Protect warns it's an unrecognised app, tap <b>More details → Install anyway</b>. This is expected for a self-built APK.</li>
+<li>Open <b>Sky Flap</b>. It should run fullscreen with no address bar.</li></ol>
+
+<h2>Troubleshooting</h2>
+<ul>
+<li><b>Address bar showing in the APK:</b> <code>assetlinks.json</code> is missing, not yet published, or doesn't match the APK's package ID or key. Check the URL in Step 8 opens, wait a few minutes, then fully close and reopen the app. If you rebuilt the APK with a <i>New</i> key, you must replace <code>assetlinks.json</code> with the new one.</li>
+<li><b>Site shows 404:</b> check the repo name is exactly <code>YOURNAME.github.io</code>, that <code>index.html</code> is in the root, and that Pages is set to main / root.</li>
+<li><b>PWABuilder can't find the manifest/service worker:</b> make sure the site loads in Chrome first, wait a minute after enabling Pages, and re-run.</li>
+<li><b>Updating the game later:</b> change the file on GitHub (pencil icon) <b>and</b> change <code>VERSION = 'skyflap-v1'</code> in <code>sw.js</code> to <code>'skyflap-v2'</code>, otherwise phones keep the cached old version. Installed APKs pick up website updates automatically; you only rebuild the APK for new app settings.</li>
+</ul>
+</body></html>

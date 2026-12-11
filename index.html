@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Sky Flap</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4ec0e6">
+<meta name="description" content="Sky Flap: a colorful arcade game. Tap to flap through the pipes!">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sky Flap">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="Sky Flap is a colorful Flappy Bird style arcade game. Tap, click or press Space to flap a cartoon bird through gaps between green pipes. It has day and night themes, particle effects, synthesized sound effects, pause, fullscreen and a saved best score. Similar to Flappy Bird.">
+<style>
+:root{--bg:#bfe6f3;--ink:#23304a;--card:rgba(255,255,255,.94);--a:#ff7a1a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1233;--ink:#eef1ff;--card:rgba(26,32,70,.95)}}
+:root[data-theme="dark"]{--bg:#0d1233;--ink:#eef1ff;--card:rgba(26,32,70,.95)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);overflow:hidden;display:grid;place-items:center;font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#g{position:relative;overflow:hidden;border-radius:1.4em;box-shadow:0 1em 3em rgba(0,0,0,.35);cursor:pointer}
+canvas{display:block;width:100%;height:100%}
+.s{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6em;opacity:0;pointer-events:none;transform:scale(.9);transition:opacity .35s,transform .35s}
+.s.on{opacity:1;pointer-events:auto;transform:none}
+#s0{justify-content:flex-start;padding-top:5.5em}
+#s1{background:rgba(10,15,40,.45)}
+h1{margin:0 0 1.5em;font-size:5.4em;line-height:1;color:#ffd23f;text-align:center;text-shadow:0 .06em 0 #d9641b,0 .12em 0 #b8470f,0 .2em .3em rgba(0,0,0,.35);animation:fl 2s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-.15em) rotate(-2deg)}}
+h2{margin:0;font-size:4em;color:#fff;text-align:center;text-shadow:0 .08em 0 #b8470f,0 .15em .3em rgba(0,0,0,.4)}
+.card{box-sizing:border-box;max-width:88%;background:var(--card);color:var(--ink);border-radius:2em;padding:1.1em 1.6em;text-align:center;font-size:1.7em;line-height:1.5;box-shadow:0 .4em 1.4em rgba(0,0,0,.25)}
+.card b{font-size:1.6em;color:var(--a)}
+.btn{font:inherit;font-size:2.6em;font-weight:800;color:#fff;border:0;border-radius:2em;padding:.4em 1.5em;background:linear-gradient(#ffc13d,#ff6b35);box-shadow:0 .12em 0 #b8470f,0 .4em .8em rgba(0,0,0,.3);text-shadow:0 .06em 0 rgba(0,0,0,.25);cursor:pointer;transition:transform .12s}
+.btn:hover{transform:scale(1.07)}
+.btn:active{transform:translateY(.08em) scale(.97)}
+.ib{position:absolute;top:.5em;font:inherit;font-size:2em;width:2em;height:2em;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 .1em .3em rgba(0,0,0,.3);cursor:pointer;z-index:3}
+#bp{right:.5em}#bm{right:3em}#bf{right:5.5em}
+#g:not([data-st=play]):not([data-st=ready]) #bp{display:none}
+#nb{margin-top:.3em;color:var(--a);font-weight:800}
+.btn:focus-visible,.ib:focus-visible{outline:.15em solid #fff;outline-offset:.1em}
+@media(prefers-reduced-motion:reduce){h1{animation:none}.s{transition:none}}
+/* PWA: fullscreen button is redundant when running as an installed app */
+@media (display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui){#bf{display:none!important}}
+</style>
+</head>
+<body>
+<div id="g" data-st="start">
+<canvas id="c"></canvas>
+<button class="ib" id="bf" aria-label="Fullscreen">⛶</button>
+<button class="ib" id="bm" aria-label="Mute or unmute">🔊</button>
+<button class="ib" id="bp" aria-label="Pause">⏸</button>
+<div class="s on" id="s0"><h1>Sky Flap</h1>
+<div class="card">Tap, click or press Space to flap.<br>Glide through the pipes and don’t touch anything!<br>Best: <b id="b0">0</b></div>
+<button class="btn" id="play">Play</button></div>
+<div class="s" id="s1"><h2>Paused</h2><button class="btn" id="res">Resume</button></div>
+<div class="s" id="s2"><h2>Game Over</h2>
+<div class="card">Score<br><b id="sc">0</b><br>Best<br><b id="bs">0</b><div id="nb" hidden>🏆 New best!</div></div>
+<button class="btn" id="again">Play Again</button></div>
+</div>
+<script>
+(()=>{
+'use strict';
+/* ===== Settings: tweak these to change the feel ===== */
+const CFG={gravity:1500,flap:-420,speed0:130,speedMax:240,gap0:172,gapMin:122,spacing:205,themeEvery:10};
+const W=360,H=640,GY=H-80,TAU=Math.PI*2;          // logical game size and ground line
+const $=id=>document.getElementById(id);
+const cv=$('c'),ctx=cv.getContext('2d'),box=$('g');
+const rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t;
+const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const circ=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()};
+const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)};
+// circle vs rectangle collision (closest point test)
+const hitRect=(cx,cy,r,x,y,w,h)=>{const dx=cx-Math.max(x,Math.min(cx,x+w)),dy=cy-Math.max(y,Math.min(cy,y+h));return dx*dx+dy*dy<r*r};
+
+/* ===== Storage (never throws) ===== */
+const Store={
+ get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ===== Sound: Web Audio, no files ===== */
+const Snd={
+ a:null,muted:Store.get('sf_mute',false)===true,
+ init(){
+  if(!this.a){try{this.a=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(this.a&&this.a.state==='suspended')this.a.resume().catch(()=>{});
+ },
+ tone(f,d,type='square',v=.12,to=f,delay=0){
+  if(!this.a||this.muted)return;
+  try{
+   const a=this.a,t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
+   o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);
+   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+   o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02);
+  }catch(e){}
+ },
+ flap(){this.tone(330,.12,'triangle',.18,660)},
+ score(){this.tone(880,.09,'square',.1);this.tone(1320,.16,'square',.1,1320,.09)},
+ hit(){this.tone(220,.3,'sawtooth',.2,40)},
+ over(){[392,330,262,196].forEach((f,i)=>this.tone(f,.25,'triangle',.15,f*.97,.25+i*.2))}
+};
+
+/* ===== Day/night palette ===== */
+const C={skyT:[[78,192,230],[12,16,64]],skyB:[[205,238,251],[72,62,134]],hill:[[140,205,150],[38,58,98]],hill2:[[100,180,120],[26,42,80]],cloud:[[255,255,255],[125,130,180]],pipe:[[115,191,46],[62,128,88]],grass:[[130,214,60],[58,150,84]],dirt:[[222,216,149],[128,112,100]]};
+const col=(k,t)=>`rgb(${C[k][0].map((v,i)=>Math.round(lerp(v,C[k][1][i],t))).join()})`;
+
+/* ===== Particles ===== */
+const Parts={
+ list:[],
+ add(x,y,n,c,sp=120,life=.6,r=3){for(let i=0;i<n;i++){const a=rnd(0,TAU),s=rnd(.3,1)*sp;this.list.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:life,m:life,c,r:rnd(r*.5,r)})}},
+ update(dt){this.list=this.list.filter(p=>(p.l-=dt)>0);for(const p of this.list){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt}},
+ draw(){for(const p of this.list){ctx.globalAlpha=p.l/p.m;ctx.fillStyle=p.c;circ(p.x,p.y,p.r)}ctx.globalAlpha=1}
+};
+
+/* ===== Bird: physics + drawing ===== */
+const Bird={
+ x:100,y:175,vy:0,r:12,rot:0,t:0,
+ reset(){this.vy=0;this.rot=0},
+ flap(){this.vy=CFG.flap;Snd.flap();vib(8);Parts.add(this.x-12,this.y+6,5,'#fff',60,.4,3)},
+ update(dt){
+  this.t+=dt;this.vy=Math.min(this.vy+CFG.gravity*dt,640);this.y+=this.vy*dt;
+  if(this.y<this.r){this.y=this.r;this.vy=Math.max(this.vy,0)}      // can't leave through the top
+  if(this.y>GY-this.r){this.y=GY-this.r;this.vy=0}                   // rests on the ground
+  this.rot=Math.max(-.5,Math.min(1.4,this.vy/420));
+ },
+ hover(dt,y){this.t+=dt;this.vy=0;this.rot=0;this.y=lerp(this.y,y+Math.sin(this.t*4)*8,Math.min(1,dt*8))},
+ draw(){
+  ctx.save();ctx.translate(this.x,this.y);ctx.rotate(this.rot);ctx.lineWidth=2;ctx.strokeStyle='#3a2a1a';
+  ctx.fillStyle='#f4b400';ctx.beginPath();ctx.moveTo(-14,-2);ctx.lineTo(-25,-8);ctx.lineTo(-22,3);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.ellipse(0,0,17,13,0,0,TAU);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.ellipse(3,5,10,6,0,0,TAU);ctx.fill();
+  ctx.save();ctx.translate(-5,2);ctx.rotate(Math.sin(this.t*(this.vy<0?32:14))*.7);
+  ctx.fillStyle='#ffb300';ctx.beginPath();ctx.ellipse(-3,0,10,6,0,0,TAU);ctx.fill();ctx.stroke();ctx.restore();
+  ctx.fillStyle='#fff';circ(8,-5,6);ctx.stroke();ctx.fillStyle='#222';circ(10,-5,2.6);
+  ctx.fillStyle='#ff6b35';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(24,3);ctx.lineTo(13,8);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.restore();
+ }
+};
+
+/* ===== Pipes: spawning, movement, collision, drawing ===== */
+const Pipes={
+ list:[],pw:56,
+ gap:s=>Math.max(CFG.gapMin,CFG.gap0-s*1.5),                         // gap shrinks with score
+ update(dt,speed,score){
+  const L=this.list,last=L[L.length-1];
+  if(!last||last.x<W-CFG.spacing){
+   const g=this.gap(score),lo=45+g/2,hi=GY-45-g/2;let c=rnd(lo,hi);
+   if(last)c=Math.max(lo,Math.min(hi,Math.max(last.c-130,Math.min(last.c+130,c)))); // keep gaps reachable
+   L.push({x:W+10,c,g,pass:false});
+  }
+  for(const p of L)p.x-=speed*dt;
+  while(L.length&&L[0].x<-this.pw-10)L.shift();                      // remove off-screen pipes
+ },
+ hit(b){return this.list.some(p=>hitRect(b.x,b.y,b.r,p.x,-50,this.pw,p.c-p.g/2+50)||hitRect(b.x,b.y,b.r,p.x,p.c+p.g/2,this.pw,GY-p.c-p.g/2+50))},
+ draw(t){
+  const a=col('pipe',t),w=this.pw;ctx.lineWidth=2;ctx.strokeStyle='rgba(20,40,10,.7)';
+  for(const p of this.list){
+   const top=p.c-p.g/2,bot=p.c+p.g/2;
+   for(const [y0,y1,cap] of [[-4,top,top-26],[bot,GY,bot]]){
+    ctx.fillStyle=a;ctx.fillRect(p.x+3,y0,w-6,y1-y0);ctx.strokeRect(p.x+3,y0,w-6,y1-y0);
+    ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(p.x+9,y0,7,y1-y0);
+    ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(p.x+w-15,y0,8,y1-y0);
+    ctx.fillStyle=a;rr(p.x,cap,w,26,6);ctx.fill();ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(p.x+6,cap+4,7,18);
+   }
+  }
+ }
+};
+
+/* ===== Scenery ===== */
+const clouds=Array.from({length:6},()=>({x:rnd(0,W),y:rnd(40,300),s:rnd(.6,1.3),v:rnd(8,22)}));
+const stars=Array.from({length:40},()=>({x:rnd(0,W),y:rnd(0,330),p:rnd(0,6)}));
+const hills=(b,a,w,k,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(0,GY);for(let x=0;x<=W;x+=12)ctx.lineTo(x,b+Math.sin((x+G.hx*k)/w)*a);ctx.lineTo(W,GY);ctx.fill()};
+const txt=(s,x,y,size,fill='#fff')=>{ctx.font=`800 ${size}px "Trebuchet MS",system-ui,sans-serif`;ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=size/6;ctx.strokeStyle='#2b2b2b';ctx.strokeText(s,x,y);ctx.fillStyle=fill;ctx.fillText(s,x,y)};
+
+/* ===== Game state ===== */
+const G={state:'start',prev:'ready',score:0,best:Number(Store.get('sf_best',0))||0,speed:CFG.speed0,off:0,hx:0,nt:0,base:0,t:0,flash:0,shake:0,overT:0};
+const go=s=>{G.state=s;box.dataset.st=s};
+const show=id=>['s0','s1','s2'].forEach(s=>$(s).classList.toggle('on',s===id));
+
+function ready(){G.score=0;G.base=Math.random()<.5?0:1;G.speed=CFG.speed0;Bird.reset();Pipes.list=[];Parts.list=[];go('ready');show()}
+function begin(){go('play');Bird.flap()}
+function die(){
+ go('over');G.overT=0;G.shake=.3;G.flash=1;Bird.vy=Math.max(Bird.vy,0);
+ Snd.hit();Snd.over();vib([60,40,100]);Parts.add(Bird.x,Bird.y,26,'#ffd23f',240,.8,4);
+ const nb=G.score>G.best;if(nb){G.best=G.score;Store.set('sf_best',G.best)}
+ $('sc').textContent=G.score;$('bs').textContent=G.best;$('b0').textContent=G.best;$('nb').hidden=!nb;
+ setTimeout(()=>{if(G.state==='over')show('s2')},700);
+}
+function pause(){if(G.state==='play'||G.state==='ready'){G.prev=G.state;go('pause');show('s1')}}
+function resume(){if(G.state==='pause'){go(G.prev);show()}}
+function setMute(m){Snd.muted=m;Store.set('sf_mute',m);$('bm').textContent=m?'🔇':'🔊'}
+function fs(){
+ try{
+  const d=document,el=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement){const p=(d.exitFullscreen||d.webkitExitFullscreen).call(d);p&&p.catch&&p.catch(()=>{})}
+  else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);p&&p.catch&&p.catch(()=>{})}
+ }catch(e){}
+}
+
+function update(dt){
+ G.t+=dt;G.shake=Math.max(0,G.shake-dt);G.flash=Math.max(0,G.flash-dt*3);
+ const tg=(G.base+Math.floor(G.score/CFG.themeEvery))%2,d=tg-G.nt;G.nt+=Math.sign(d)*Math.min(Math.abs(d),dt*.5); // smooth day/night fade
+ G.speed=Math.min(CFG.speedMax,CFG.speed0+G.score*3.5);                // difficulty ramps with score
+ for(const c of clouds){c.x-=c.v*dt;if(c.x<-90)c.x=W+90}
+ const st=G.state,sp=st==='over'?0:st==='play'?G.speed:80;
+ G.off=(G.off+sp*dt)%24;G.hx+=sp*dt;
+ if(st==='start')Bird.hover(dt,175);
+ else if(st==='ready')Bird.hover(dt,300);
+ else if(st==='play'){
+  Bird.update(dt);Pipes.update(dt,G.speed,G.score);
+  for(const p of Pipes.list)if(!p.pass&&p.x+Pipes.pw<Bird.x-Bird.r){p.pass=true;G.score++;Snd.score();vib(10);Parts.add(Bird.x+20,Bird.y,10,'#ffe066',140,.5,3)}
+  if(Pipes.hit(Bird)||Bird.y>=GY-Bird.r-.01)die();
+ }else if(st==='over'){G.overT+=dt;Bird.update(dt)}
+ Parts.update(dt);
+}
+
+function render(){
+ const t=G.nt,s=cv.width/W,sh=G.shake>0;
+ ctx.setTransform(s,0,0,s,sh?rnd(-4,4)*s:0,sh?rnd(-4,4)*s:0);
+ const sky=ctx.createLinearGradient(0,0,0,GY);sky.addColorStop(0,col('skyT',t));sky.addColorStop(1,col('skyB',t));
+ ctx.fillStyle=sky;ctx.fillRect(-10,-10,W+20,H+20);
+ ctx.fillStyle='#fff';
+ for(const q of stars){ctx.globalAlpha=t*(.5+.5*Math.sin(G.t*2+q.p));ctx.fillRect(q.x,q.y,2,2)}
+ ctx.globalAlpha=1-t;ctx.fillStyle='#ffe066';circ(290,110,30);                      // sun
+ ctx.globalAlpha=t;ctx.fillStyle='#f4f1de';circ(290,110,26);ctx.fillStyle='rgba(120,120,160,.35)';circ(282,104,6);circ(297,118,4); // moon
+ ctx.globalAlpha=.92;ctx.fillStyle=col('cloud',t);
+ for(const c of clouds){circ(c.x,c.y,16*c.s);circ(c.x+16*c.s,c.y-8*c.s,20*c.s);circ(c.x+36*c.s,c.y,15*c.s)}
+ ctx.globalAlpha=1;
+ hills(GY-70,22,70,.15,col('hill',t));hills(GY-40,16,45,.3,col('hill2',t));
+ Pipes.draw(t);
+ ctx.fillStyle=col('dirt',t);ctx.fillRect(-10,GY,W+20,H-GY+10);                     // scrolling ground
+ ctx.fillStyle='rgba(0,0,0,.09)';
+ for(let x=-G.off-24;x<W+24;x+=24){ctx.beginPath();ctx.moveTo(x,GY+16);ctx.lineTo(x+12,GY+16);ctx.lineTo(x+2,H);ctx.lineTo(x-10,H);ctx.fill()}
+ ctx.fillStyle=col('grass',t);ctx.fillRect(-10,GY,W+20,16);
+ ctx.fillStyle='rgba(0,0,0,.14)';for(let x=-G.off-24;x<W+24;x+=24)ctx.fillRect(x,GY+8,12,8);
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(-10,GY+16,W+20,3);
+ Bird.draw();Parts.draw();
+ if(G.state!=='start')txt(String(G.score),W/2,95,56);
+ if(G.state==='ready'){txt('GET READY',W/2,175,34,'#ffd23f');ctx.globalAlpha=.6+.4*Math.sin(G.t*6);txt('Tap or press Space',W/2,380,22);ctx.globalAlpha=1}
+ if(G.flash>0){ctx.fillStyle=`rgba(255,255,255,${G.flash})`;ctx.fillRect(-10,-10,W+20,H+20)}
+}
+
+/* ===== Main loop (fixed logical units, delta-time physics) ===== */
+let last=performance.now();
+function loop(now){
+ requestAnimationFrame(loop);
+ try{const dt=Math.min(Math.max((now-last)/1000,0),.033);last=now;if(G.state!=='pause')update(dt);render()}
+ catch(e){console.error(e)}
+}
+
+/* ===== Layout: scale the canvas to fit any screen ===== */
+function fit(){
+ const aw=document.body.clientWidth||innerWidth,ah=document.body.clientHeight||innerHeight,k=Math.min(aw/W,ah/H),dpr=Math.min(devicePixelRatio||1,3);
+ box.style.width=W*k+'px';box.style.height=H*k+'px';box.style.fontSize=k*10+'px';
+ cv.width=Math.round(W*k*dpr);cv.height=Math.round(H*k*dpr);
+}
+
+/* ===== Input ===== */
+function act(){
+ Snd.init();const s=G.state;
+ if(s==='start')ready();else if(s==='ready')begin();else if(s==='play')Bird.flap();
+ else if(s==='over'&&G.overT>.9)ready();else if(s==='pause')resume();
+}
+box.addEventListener('pointerdown',e=>{
+ if(e.button>0||e.target.closest('button'))return;
+ e.preventDefault();
+ if(G.state!=='over'&&G.state!=='pause')act();                    // one pointer event per tap: no double flaps
+});
+box.addEventListener('pointerup',()=>Snd.init());   // unlocks audio on Android after the first tap
+box.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});   // no page scrolling
+addEventListener('keydown',e=>{
+ if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ switch(e.code){
+  case'Space':case'ArrowUp':e.preventDefault();act();break;
+  case'Enter':act();break;
+  case'KeyP':case'Escape':G.state==='pause'?resume():pause();break;
+  case'KeyM':setMute(!Snd.muted);break;
+  case'KeyF':fs();break;
+ }
+});
+const on=(id,f)=>$(id).addEventListener('click',e=>{Snd.init();e.currentTarget.blur();f()});
+on('play',ready);on('again',ready);on('res',resume);on('bp',pause);on('bm',()=>setMute(!Snd.muted));on('bf',fs);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play')pause()});
+
+addEventListener('resize',fit);addEventListener('orientationchange',fit);
+
+/* ===== Start ===== */
+if(!(document.fullscreenEnabled||document.webkitFullscreenEnabled))$('bf').hidden=true;
+$('b0').textContent=G.best;setMute(Snd.muted);go('start');fit();requestAnimationFrame(loop);
+})();
+</script>
+<script>
+/* ===== PWA add-ons (separate from game code; reads the game's data-st attribute only) ===== */
+(()=>{
+'use strict';
+const box=document.getElementById('g'),bf=document.getElementById('bf');
+
+/* Hide fullscreen button when installed (CSS handles most cases; this covers TWA / iOS flags) */
+try{
+ const mq=['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode:'+m+')').matches);
+ if(mq||navigator.standalone===true||String(document.referrer).startsWith('android-app://'))bf.style.display='none';
+}catch(e){}
+
+/* Keep screen awake while playing (Screen Wake Lock API; silently skipped if unsupported) */
+let lock=null;
+const wanted=()=>{const s=box.dataset.st;return(s==='play'||s==='ready')&&!document.hidden};
+async function sync(){
+ try{
+  if(!('wakeLock' in navigator))return;
+  if(wanted()){
+   if(!lock){
+    lock=await navigator.wakeLock.request('screen');
+    lock.addEventListener('release',()=>{lock=null});
+   }
+  }else if(lock){const l=lock;lock=null;await l.release()}
+ }catch(e){lock=null}
+}
+new MutationObserver(sync).observe(box,{attributes:true,attributeFilter:['data-st']});
+document.addEventListener('visibilitychange',sync);
+addEventListener('pointerdown',sync,{passive:true}); // retry after a user gesture if the first request was refused
+
+/* Service worker (offline play + installability) */
+if('serviceWorker' in navigator){
+ addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}
+})();
+</script>
+</body>
+</html>
